@@ -43,35 +43,61 @@ const tickets = load(key, [
 const list = document.querySelector('#tickets');
 const filter = document.querySelector('#filter');
 
+let selected = tickets[0];
+const conversation = document.querySelector('#conversation');
+
 function render() {
-  list.replaceChildren();
   const visible = tickets.filter(ticket => filter.value === 'All' || ticket.status === filter.value);
-  if (!visible.length) list.append(element('p', 'No tickets match this status.'));
+  if (!visible.includes(selected)) selected = visible[0];
+  list.replaceChildren();
+  conversation.replaceChildren();
   for (const ticket of visible) {
-    const card = element('article', '', 'card');
-    card.append(element('h2', ticket.subject), element('p', ticket.customer),
-      picker('Ticket status', statuses, ticket.status, status => {
-        ticket.status = status;
-        commit();
-      }));
-    for (const reply of ticket.replies) card.append(element('p', reply, 'item'));
-    const form = element('form', '', 'summary');
-    const label = element('label', 'Reply');
-    const input = element('input');
-    input.required = true;
-    input.maxLength = 500;
-    label.append(input);
-    form.append(label, element('button', 'Save reply'));
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      const reply = input.value.trim();
-      if (!reply) return;
-      ticket.replies.push(reply);
-      commit();
+    const row = button('', () => {
+      selected = ticket;
+      render();
+      conversation.querySelector('h2').focus();
     });
-    card.append(form);
-    list.append(card);
+    row.className = 'thread';
+    row.setAttribute('aria-pressed', String(ticket === selected));
+    row.append(element('strong', ticket.subject), element('small', ticket.customer + ' · ' + ticket.status));
+    list.append(row);
   }
+  if (!selected) {
+    conversation.append(element('p', 'No tickets match this status.'));
+    return;
+  }
+
+  const ticket = selected;
+  const heading = element('div', '', 'thread-head');
+  const title = element('h2', ticket.subject);
+  title.tabIndex = -1;
+  heading.append(title, picker('Ticket status', statuses, ticket.status, status => {
+    ticket.status = status;
+    commit();
+  }));
+  const messages = element('div', '', 'messages');
+  function addMessage(author, body, direction) {
+    const bubble = element('div', '', 'bubble ' + direction);
+    bubble.append(element('small', author), element('p', body));
+    messages.append(bubble);
+  }
+  addMessage(ticket.customer, ticket.subject, 'in');
+  for (const reply of ticket.replies) addMessage('You', reply, 'out');
+  const form = element('form');
+  const label = element('label', 'Your reply');
+  const input = element('textarea');
+  input.required = true;
+  input.maxLength = 500;
+  label.append(input);
+  form.append(label, element('button', 'Save reply'));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!input.value.trim()) return;
+    ticket.replies.push(input.value.trim());
+    commit();
+    conversation.querySelector('textarea').focus();
+  });
+  conversation.append(heading, messages, form);
 }
 
 function commit() {
@@ -86,6 +112,8 @@ document.querySelector('#add').addEventListener('submit', event => {
   const subject = fields.get('subject').trim();
   if (!customer || !subject) return;
   tickets.unshift({customer, subject, status: 'Open', replies: []});
+  selected = tickets[0];
+  document.querySelector('#new-ticket').open = false;
   filter.value = 'All';
   event.currentTarget.reset();
   commit();
