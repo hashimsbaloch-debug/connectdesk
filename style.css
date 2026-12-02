@@ -47,3 +47,13 @@ textarea {resize:vertical;min-height:75px}
 details {margin:0 0 18px}summary {cursor:pointer;color:var(--accent);font-weight:700;padding:6px 0;width:fit-content}
 details form {padding:16px;background:white;border:1px solid var(--line);border-radius:10px}
 @media(max-width:700px){.layout {grid-template-columns:1fr}aside {border-right:0;border-bottom:1px solid var(--line)}}
+
+#queue {display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 18px}
+#queue button {border:1px solid #d8d4e6;background:#edeaf8;color:#433575;display:flex;align-items:center;justify-content:space-between}
+#queue button:nth-child(2) {background:#f8efdd;color:#6e5223}#queue button:nth-child(3) {background:#e2efe9;color:#315d48}
+#queue button[aria-pressed=true] {box-shadow:inset 0 0 0 2px currentColor}#queue strong {font-size:1.5rem}
+.activity {border-top:1px solid var(--line);margin-top:25px;padding-top:10px}.activity ol {padding-left:1rem}.activity li {padding:.4rem}.activity time {display:block;font-size:.8rem;color:var(--muted)}
+@media(max-width:440px){#queue button {flex-direction:column;align-items:start;padding:9px 12px}}
+
+
+aside>label+label {margin-top:10px}

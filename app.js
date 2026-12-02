@@ -46,8 +46,40 @@ const filter = document.querySelector('#filter');
 let selected = tickets[0];
 const conversation = document.querySelector('#conversation');
 
+function logEvent(ticket, text) {
+  (ticket.history ??= []).push({text, at: new Date().toISOString()});
+}
+
+function activity(ticket) {
+  const details = element('details', '', 'activity');
+  details.append(element('summary', 'Ticket activity'));
+  const list = element('ol');
+  for (const event of [...(ticket.history ?? [])].reverse()) {
+    const item = element('li', event.text);
+    const time = element('time', new Date(event.at).toLocaleString());
+    time.dateTime = event.at;
+    item.append(time);
+    list.append(item);
+  }
+  details.append(list.children.length ? list : element('p', 'Future replies and status changes will appear here.'));
+  return details;
+}
+
 function render() {
-  const visible = tickets.filter(ticket => filter.value === 'All' || ticket.status === filter.value);
+  const totals = document.querySelector('#queue');
+  totals.replaceChildren();
+  for (const status of statuses) {
+    const tile = button('', () => {
+      filter.value = filter.value === status ? 'All' : status;
+      render();
+    });
+    tile.setAttribute('aria-pressed', String(filter.value === status));
+    tile.append(element('span', status), element('strong', String(tickets.filter(item => item.status === status).length)));
+    totals.append(tile);
+  }
+  const query = document.querySelector('#find-ticket').value.trim().toLowerCase();
+  const visible = tickets.filter(ticket => (filter.value === 'All' || ticket.status === filter.value) &&
+    (ticket.customer + ' ' + ticket.subject).toLowerCase().includes(query));
   if (!visible.includes(selected)) selected = visible[0];
   list.replaceChildren();
   conversation.replaceChildren();
@@ -63,7 +95,7 @@ function render() {
     list.append(row);
   }
   if (!selected) {
-    conversation.append(element('p', 'No tickets match this status.'));
+    conversation.append(element('p', 'No tickets match these filters.'));
     return;
   }
 
@@ -72,6 +104,7 @@ function render() {
   const title = element('h2', ticket.subject);
   title.tabIndex = -1;
   heading.append(title, picker('Ticket status', statuses, ticket.status, status => {
+    logEvent(ticket, ticket.status + ' → ' + status);
     ticket.status = status;
     commit();
   }));
@@ -94,10 +127,11 @@ function render() {
     event.preventDefault();
     if (!input.value.trim()) return;
     ticket.replies.push(input.value.trim());
+    logEvent(ticket, 'Reply saved');
     commit();
     conversation.querySelector('textarea').focus();
   });
-  conversation.append(heading, messages, form);
+  conversation.append(heading, messages, form, activity(ticket));
 }
 
 function commit() {
@@ -113,10 +147,13 @@ document.querySelector('#add').addEventListener('submit', event => {
   if (!customer || !subject) return;
   tickets.unshift({customer, subject, status: 'Open', replies: []});
   selected = tickets[0];
+  logEvent(selected, 'Ticket opened');
   document.querySelector('#new-ticket').open = false;
   filter.value = 'All';
+  document.querySelector('#find-ticket').value = '';
   event.currentTarget.reset();
   commit();
 });
+document.querySelector('#find-ticket').addEventListener('input', render);
 filter.addEventListener('change', render);
 render();
